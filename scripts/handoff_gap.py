@@ -55,6 +55,7 @@ Usage:
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -153,6 +154,66 @@ def merged_branch_reminder():
             f"without their go-ahead.")
 
 
+def hooks_reminder():
+    # type: () -> Optional[str]
+    """A reminder when the repo ships `.githooks/` but git isn't using it, else None.
+
+    `.githooks/pre-push` is what stopped work stranding on merged branches (9
+    times in edmonton-tax-viz before it, none since), but git only runs it once
+    `core.hooksPath` is set, and a fresh clone or a new cloud VM starts without
+    it. Offline: one `git config` read, no network."""
+    hooks = ROOT / ".githooks"
+    if not (hooks / "pre-push").is_file():
+        return None
+    out = _git("config", "--get", "core.hooksPath")
+    if out is not None:
+        p = Path(out.strip())
+        if (p if p.is_absolute() else ROOT / p).resolve() == hooks.resolve():
+            return None
+    return ("⚠️ The repo's git hooks are off: `core.hooksPath` isn't `.githooks`, so "
+            "`.githooks/pre-push` won't stop a push to a branch whose PR already "
+            "merged. Run `git config core.hooksPath .githooks` (CLAUDE.md).")
+
+
+# `server` collates these across the box with the same anchored pattern
+# (DECISIONS 2026-11-26), so the quoted format example in TODO.md never matches.
+OWNER_RUNS = re.compile(r"^- \[ \] \*\*Owner runs:(?:\*\*)?\s*(.*)$")
+# A `confirm:` that opens a `·` segment, so "can't confirm: …" in the why
+# doesn't match; a backticked check is taken whole, `·` and all.
+CONFIRM = re.compile(r"(?:^|· )confirm:\s*(`[^`]*`|.*?)(?: · |$)")
+OWNER_RUNS_SHOWN = 5
+
+
+def owner_runs_reminder():
+    # type: () -> Optional[str]
+    """The repo's open `Owner runs:` lines, else None.
+
+    Fires at every session start while a line is open, on purpose: each one is
+    real work for the owner, or a `confirm:` check the session hasn't run. Done
+    actions sat open through several handoffs because nothing asked a session to
+    run the check. The hook only reads; it never runs a `confirm:` check."""
+    try:
+        text = (ROOT / "TODO.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    found = [m.group(1) for m in map(OWNER_RUNS.match, text.split("\n")) if m]
+    if not found:
+        return None
+    lines = [f"⚠️ {len(found)} open `Owner runs:` line(s) in TODO.md:"]
+    for f in found[:OWNER_RUNS_SHOWN]:
+        # The action and its check; the "why" is in TODO.md. Only the action
+        # is capped, so a long one can't push the check off the end.
+        action, sep, rest = f.partition(" — ")
+        c = CONFIRM.search(rest) if sep else None
+        s = action if len(action) <= 160 else action[:159] + "…"
+        lines.append("    " + s + (" · confirm: " + c.group(1) if c else ""))
+    if len(found) > OWNER_RUNS_SHOWN:
+        lines.append(f"    …+{len(found) - OWNER_RUNS_SHOWN} more")
+    lines.append("Run each line's `confirm:` check and tick the ones that pass; "
+                 "ask the owner only about the rest.")
+    return "\n".join(lines)
+
+
 def message(g, at_start=False):
     bits = []
     if g["commits"]:
@@ -192,16 +253,20 @@ def main(argv=None):
 
     try:
         g = gap()
-        # Not at SessionEnd: a prune is not something to start on the way out.
+        # Not at SessionEnd: a prune or a config fix is not something to start
+        # on the way out.
         branches = None if args.session_end else merged_branch_reminder()
+        hooks = None if args.session_end else hooks_reminder()
+        owner = None if args.session_end else owner_runs_reminder()
     except Exception:  # noqa: BLE001 — belt and braces; a hook must never raise
         return 0
-    if g is None and branches is None:
+    if g is None and branches is None and hooks is None and owner is None:
         return 0  # nothing owed: say nothing, so the message means something
 
     if args.session_start:
         text = "\n\n".join(
-            t for t in (g and message(g, at_start=True), branches) if t)
+            t for t in (g and message(g, at_start=True), branches, hooks, owner)
+            if t)
         print(json.dumps({
             "systemMessage": text,
             "hookSpecificOutput": {
@@ -214,7 +279,8 @@ def main(argv=None):
         # shows stderr to the user. The hook must not redirect stderr away.
         sys.stderr.write(message(g) + "\n")
     else:
-        print("\n\n".join(t for t in (g and message(g), branches) if t))
+        print("\n\n".join(t for t in (g and message(g), branches, hooks, owner)
+                          if t))
     return 0
 
 
