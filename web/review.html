@@ -214,7 +214,7 @@ function candidateCard(c) {
   return el("div", { class: "card" },
     el("div", { class: "bar" }, btn("Make theme", () => { const name = prompt("Name for the new theme:", label(first).slice(0, 80)); if (name) send({ op: "theme", name, groups: gids, items: ns }); }, "main")),
     ...gids.map((gid) => el("div", { class: "row" }, el("span", { class: "n" }, gid), el("span", { class: "tx" }, label(gid), badge(S.groups[gid].items.length + " items")))),
-    ...ns.map((n) => el("div", { class: "row" }, el("span", { class: "n" }, "#" + n), el("span", { class: "tx" }, label(n)))));
+    ...ns.map((n) => el("div", { class: "row" }, el("span", { class: "n" }, "#" + n), el("span", { class: "tx" }, label(n), hintBar("items", String(n))))));
 }
 
 function groupCard(gid) {
