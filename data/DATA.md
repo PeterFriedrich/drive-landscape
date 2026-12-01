@@ -126,7 +126,8 @@ Each folder keeps the **original file as received** plus what was extracted:
   in the private repo: it is the record of what the owner confirmed. A
   `break` line also holds item text: the parts the owner split an item into,
   which exist nowhere else (ids `<n>.1`, `<n>.2`, ... — strings, where `n` is
-  a number).
+  a number). An `add` line holds the text of items the owner typed in on the
+  review page (ids `0.1`, `0.2`, ...), which likewise exist nowhere else.
 - `work/embed_summary.json` — model, item count, timings and peak memory of
   that run, on the machine that ran it.
 

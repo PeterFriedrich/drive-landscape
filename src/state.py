@@ -19,6 +19,8 @@ fields}; "proposal" is the grouping algorithm (src/distill.py propose):
     unassign  item                 back to undecided
     break     item, parts          owner only; the item becomes one new item per text
                                    in `parts`, numbered <item>.1, <item>.2, ..., all undecided
+    add       items, texts, theme?   new items typed in by hand, one per text, undecided, with
+                                   ids "0.1", "0.2", ... (never reused); in `theme` if given
     draft     group | item, text   its line in the new list; an undecided item is kept by it
     flag      group, note          marked for the owner
     later     group | item | theme, on   on true: its line goes in the "Later" section at the bottom of
@@ -36,7 +38,7 @@ fields}; "proposal" is the grouping algorithm (src/distill.py propose):
 
 A broken item is no longer placed anywhere; its parts are items like any other
 (a part can be broken again) and carry their text in the log, since items.jsonl
-does not hold them. A theme holds whole groups, and items that stand alone
+does not hold them. An added item is held the same way, as a part of no item. A theme holds whole groups, and items that stand alone
 (undecided or kept): an item that joins a group, is dropped or is broken leaves
 its theme, a group split off another starts in the same theme, and a group or
 theme that loses its last member is gone. Changing a confirmed group in any way
@@ -56,9 +58,13 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+
+ADDED = re.compile(r"0\.[1-9]\d*")  # sorts before item 1 under `order`
 
 
 class LogError(ValueError):
@@ -278,6 +284,22 @@ def _apply(state: dict, known: set, e: dict) -> None:
             state["parts"][pid] = t
             known.add(pid)
             undecided.add(pid)
+    elif op == "add":
+        texts, pids = e.get("texts"), e.get("items")
+        if not isinstance(texts, list) or not texts or not all(isinstance(t, str) and t.strip() for t in texts):
+            raise LogError("texts is empty, or one of them is")
+        if not isinstance(pids, list) or len(pids) != len(texts) or len(set(pids)) != len(pids):
+            raise LogError("items must give one new id per text")
+        for pid in pids:
+            if not (isinstance(pid, str) and ADDED.fullmatch(pid)) or pid in known or pid in state["parts"]:
+                raise LogError(f"{pid!r} is not a free id for an added item")
+        t = theme() if e.get("theme") is not None else None
+        for pid, text in zip(pids, texts):
+            state["parts"][pid] = text.strip()
+            known.add(pid)
+            undecided.add(pid)
+        if t is not None:
+            join(t, "items", pids)
     elif op == "draft":
         if one_of("group", "item") == "group":
             target = group()

@@ -60,6 +60,7 @@ dialog .hint { color:var(--soft); font-size:13px; margin:6px 0; }
 <header>
   <b id="doc"></b>
   <span id="counts"></span>
+  <button id="add" title="Type in new items, one per line (a)">Add</button>
   <button id="preview" title="The new list as it stands, groups not yet confirmed included">Preview</button>
   <button id="undo" title="Take back the latest decision (u)">Undo</button>
   <button id="save" title="Commit your decisions to the private repository and push them"></button>
@@ -192,7 +193,7 @@ function itemRow(it, inGroup) {
   }
   const later = it.later || (!inGroup && it.where === "kept" && themeLater(it.theme));
   return el("div", { class: "row" + (later ? " later" : "") },
-    el("span", { class: "n" }, "#" + it.n),
+    el("span", { class: "n", title: String(it.n).startsWith("0.") ? "added by hand" : "" }, String(it.n).startsWith("0.") ? "+" + String(it.n).slice(2) : "#" + it.n),
     el("span", { class: "tx" }, it.draft || it.text,
       it.where === "kept" ? badge(it.confirmed ? "kept ✓" : "kept", "ok") : null,
       later ? badge("later") : null,
@@ -236,7 +237,7 @@ function renderMain() {
   const out = [];
   const waiting = justSplit.map((n) => S.items[String(n)]).filter((it) => it && ["undecided", "kept"].includes(it.where) && it.theme === null);
   if (waiting.length) {
-    out.push(el("h3", {}, "Just split, not placed yet"), el("div", { class: "card" }, ...waiting.map((it) => {
+    out.push(el("h3", {}, "Just split or added, not placed yet"), el("div", { class: "card" }, ...waiting.map((it) => {
       const row = itemRow(it, false);
       if (![NONE, DROPPED, LATER, IMMEDIATE].includes(current))
         row.querySelector(".acts").prepend(btn("Put here", () => send({ op: "assign", item: it.n, theme: current }), "main"));
@@ -318,6 +319,23 @@ function splitDialog(it) {
   openDialog(el("b", {}, "Split #" + it.n), el("div", { class: "hint" }, it.text),
     el("div", { class: "hint" }, "One new item per line. Edit, join or reword lines; nothing is saved until you press Save (Ctrl-Enter)."),
     box, el("div", { class: "bar" }, btn("Save split", save, "main"), btn("Cancel", () => $("#dlg").close())));
+  box.focus();
+}
+
+function addDialog() {
+  const t = S.themes.find((t) => t.id === current);
+  const box = el("textarea", { placeholder: "One new item per line" });
+  const save = async () => {
+    const texts = box.value.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (!texts.length) return toast("Type at least one line.");
+    const logged = await send({ op: "add", texts, theme: t ? t.id : null });
+    if (logged) { justSplit.push(...logged.items); $("#dlg").close(); render(); if (!t) suggest(); }
+  };
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save(); });
+  openDialog(el("b", {}, "Add items"),
+    el("div", { class: "hint" }, t ? `They go in the theme “${t.name}”.` : "They go in no theme, where the nearest themes are suggested."),
+    el("div", { class: "hint" }, "One new item per line. Saved to the log when you press Add (Ctrl-Enter); Undo takes the whole batch back."),
+    box, el("div", { class: "bar" }, btn("Add", save, "main"), btn("Cancel", () => $("#dlg").close())));
   box.focus();
 }
 
@@ -411,6 +429,7 @@ async function preview() {
 const undo = () => send({ op: "undo" }).then((ok) => ok && toast("Took back the latest decision."));
 $("#undo").addEventListener("click", undo);
 $("#preview").addEventListener("click", preview);
+$("#add").addEventListener("click", addDialog);
 $("#save").addEventListener("click", async () => {
   $("#save").disabled = true;
   $("#save").textContent = "Saving…";
@@ -431,6 +450,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "j" && i < rows.length - 1) { current = rows[i + 1].id; render(); $("#main").scrollTop = 0; }
   else if (e.key === "k" && i > 0) { current = rows[i - 1].id; render(); $("#main").scrollTop = 0; }
   else if (e.key === "u") undo();
+  else if (e.key === "a") { e.preventDefault(); addDialog(); }
   else if (e.key === "/") { e.preventDefault(); $("#filter").focus(); }
 });
 load();

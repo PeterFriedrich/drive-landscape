@@ -448,3 +448,32 @@ def test_immediate_on_a_theme_marks_all_of_it_and_untags_only_as_a_whole():
 def test_immediate_refuses_what_it_cannot_mark(entry, message):
     with pytest.raises(LogError, match=message):
         replay(NS, BASE + [entry])
+
+
+def test_added_items_are_undecided_parts_of_no_item_and_can_join_a_theme():
+    log = [agent("theme", theme="t1", name="errands", groups=[], items=[6]),
+           owner("add", items=["0.1", "0.2"], texts=["call the plumber", " post the letter "], theme="t1")]
+    state = replay(NS, log)
+    assert state["parts"] == {"0.1": "call the plumber", "0.2": "post the letter"}
+    assert state["themes"]["t1"]["items"] == ["0.1", "0.2", 6]
+    assert account(NS, state)["undecided"] == 8
+    state = replay(NS, log + [owner("keep", item="0.1"), owner("drop", item="0.2", reason="done")])
+    assert account(NS, state)["kept"] == 1
+
+
+@pytest.mark.parametrize("entry, error", [
+    (owner("add", items=["0.1"], texts=[]), "texts is empty"),
+    (owner("add", items=["0.1"], texts=["  "]), "texts is empty"),
+    (owner("add", items=["0.1"], texts=["a", "b"]), "one new id per text"),
+    (owner("add", items=["7"], texts=["a"]), "not a free id"),
+    (owner("add", items=["3.1"], texts=["a"]), "not a free id"),
+    (owner("add", items=["0.1"], texts=["a"], theme="t9"), "no theme"),
+])
+def test_an_add_that_makes_no_sense_is_refused(entry, error):
+    with pytest.raises(LogError, match=error):
+        replay(NS, [entry])
+
+
+def test_an_added_id_cannot_be_added_twice():
+    with pytest.raises(LogError, match="not a free id"):
+        replay(NS, [owner("add", items=["0.1"], texts=["a"]), owner("add", items=["0.1"], texts=["b"])])

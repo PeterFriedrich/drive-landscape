@@ -161,3 +161,12 @@ def test_save_commits_the_log_and_pushes_it_and_nothing_else_does(site, tmp_path
     assert json.loads(call(url + "/api/save", {})[1])["committed"] is False
 
     assert call(url + "/api/save", {}, headers={"Host": "example.org"})[0] == 403
+
+
+def test_add_from_the_page_numbers_the_items_and_shows_them(site):
+    doc, url = site
+    code, body = call(url + "/api/log", {"op": "add", "texts": ["call the plumber"], "theme": "t1"})
+    assert code == 200 and json.loads(body)["logged"]["items"] == ["0.1"]
+    st = json.loads(call(url + "/api/state")[1])
+    assert st["items"]["0.1"]["text"] == "call the plumber" and st["items"]["0.1"]["theme"] == "t1"
+    assert state.read_log(doc / "work" / "log.jsonl")[-1]["who"] == "owner"

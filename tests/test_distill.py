@@ -423,3 +423,14 @@ def test_an_unsorted_heading_starts_in_no_theme(root, capsys):
     assert (code, out["themes"], out["items_in_no_theme"]) == (0, 2, 1)
     log = state.read_log(root / "doc-1" / "work" / "log.jsonl")
     assert [e["name"] for e in log if e["op"] == "theme"] == ["Gate", "Errands"]
+
+
+def test_add_numbers_new_items_and_never_reuses_an_undone_id(root, capsys):
+    run(root, capsys, "propose", "doc-1")
+    code, out = run(root, capsys, "add", "doc-1", "call the plumber", "post the letter")
+    assert (code, out["logged"]["items"]) == (0, ["0.1", "0.2"])
+    run(root, capsys, "undo", "doc-1")
+    code, out = run(root, capsys, "add", "doc-1", "water the fern")
+    assert out["logged"]["items"] == ["0.3"]
+    code, out = run(root, capsys, "status", "doc-1")
+    assert (out["undecided"], out["parts"], out["in_no_theme"]) == (5, 1, 2)

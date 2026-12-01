@@ -311,6 +311,8 @@ repeats are not new lines. A line can be both later and immediate. Re-running
 the export after more review rewrites it from the log, so edits belong in the
 UI, not in the exported file.
 
+**Add** (2026-11-30): the owner types new items into the page, one per line, landing in the theme on screen or in no theme (where the nearest themes are suggested). One `add` log line per batch, so Undo takes the batch back; the items are held like split parts, with ids `0.1`, `0.2`, ... that are never reused.
+
 ## 9. For the owner to decide
 
 1. **"Sentiment"** — **answered 2026-10-05:** it means theme / meaning. Theme
