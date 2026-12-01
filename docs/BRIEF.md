@@ -55,6 +55,7 @@ Usually run on the owner's Linux work laptop (room to install anything, e.g. tor
 - **2026-10-19** — Paper notes go through a live inbox: one Google Doc the app creates (scope `drive.file`, its own token, so it reaches nothing else in Drive), organized list on top and an `Inbox` heading the owner … Rejected: diffing whole versions to find new lines (edits and moves read as new), a separate organized doc, an existing doc (needs full-drive write scope), scheduled runs (organizing waits for the …
 - **2026-11-22** — "Immediate" is a mark beside "Later" (`immediate`, on or off, on a group, kept item or theme; same rules as later): the line stays in its place and is also shown in an "Immediate" section at the top … Rejected: a real copy of the line (the owner: visual only, untaggable); untagging one line inside a marked theme (the mark is set on the theme).
 - **2026-11-30** — A list read from a Doc with headings starts its review with one theme per heading, named after it, in document order (the owner: headings come in "as existing themes"); same-thing groups are still … Rejected: splitting such a group by heading, or placing it under its first item's heading.
+- **2026-11-30** — Items the owner types into the review page are an `add` log line holding their text, like split parts, with ids `0.<k>` (sort before item 1, never reused after an undo, so a later pull of new Doc … Rejected: appending to items.jsonl (it is the extracted source, and the log's numbering depends on it).
 
 ## Open work
 

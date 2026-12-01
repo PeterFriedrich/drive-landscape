@@ -107,6 +107,8 @@ def snapshot(doc: Path) -> dict:
 def record(doc: Path, entry: dict) -> dict:
     """Append the owner's decision; a new group or theme gets the next free id."""
     entry = {k: v for k, v in entry.items() if k not in ("who", "when")}
+    if entry.get("op") == "add":
+        entry["items"] = distill.next_added(doc, len(entry.get("texts") or []))
     if entry.get("op") in NEW_ID:
         key, prefix = NEW_ID[entry["op"]]
         entry[key] = distill._next_id(doc, prefix)

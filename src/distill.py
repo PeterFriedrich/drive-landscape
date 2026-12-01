@@ -16,8 +16,9 @@ and the edits, each one line appended to the log, signed --who (default agent):
     split GROUP NAME ITEM...   move ITEM GROUP             keep ITEM
     drop ITEM|THEME REASON          unassign ITEM               draft GROUP|ITEM TEXT
     flag GROUP NOTE            theme NAME MEMBER...        assign MEMBER THEME|none
-    fold INTO THEME...         undo
+    fold INTO THEME...         add TEXT...                 undo
 
+`add` makes one new item per TEXT (ids 0.1, 0.2, ...), in no theme.
 A MEMBER is a group id or an item. New groups and themes get the next free id.
 There is no confirm here: only the owner confirms, in the UI.
 
@@ -426,6 +427,13 @@ def _next_id(doc: Path, prefix: str) -> str:
     return f"{prefix}{max((int(u[len(prefix):]) for u in used if isinstance(u, str) and re.fullmatch(prefix + r'\d+', u)), default=0) + 1}"
 
 
+def next_added(doc: Path, count: int) -> list[str]:
+    """Ids for `count` added items. From the log, so an undone add's ids are not reused."""
+    used = [p for e in state.read_log(doc / "work" / "log.jsonl") if e.get("op") == "add" for p in e.get("items") or []]
+    top = max((int(p.split(".")[1]) for p in used if state.ADDED.fullmatch(str(p))), default=0)
+    return [f"0.{top + k}" for k in range(1, count + 1)]
+
+
 def _new_theme(doc: Path, a) -> dict:
     members = [_member(m) for m in a.members]
     return {"theme": _next_id(doc, "t"), "name": a.name,
@@ -455,6 +463,7 @@ EDITS = {
     "immediate": ("member on", _mark),
     "theme": ("name members+", _new_theme),
     "assign": ("member theme", lambda doc, a: {**_member(a.member), "theme": None if a.theme == "none" else a.theme}),
+    "add": ("texts+", lambda doc, a: {"items": next_added(doc, len(a.texts)), "texts": a.texts}),
     "fold": ("into themes+", lambda doc, a: {"into": a.into, "themes": a.themes}),
     "undo": ("", lambda doc, a: {}),
 }
