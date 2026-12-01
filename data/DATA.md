@@ -103,6 +103,7 @@ real name stays in the manifest so that paths never carry it.
 
 Each folder keeps the **original file as received** plus what was extracted:
 
+- A list read from Markdown (`python -m src.markdown_list <file>.md --out <folder>`, e.g. a Google Doc read through the Drive connector) keeps `original.md`, and its items also carry `section` (the heading above), `line` (in `original.md`) and `done`; `extract_summary.json` lists the prose lines and empty bullets that are not items.
 - `items.jsonl` — one todo item per line: `n` (order in the list), `level`
   (0 = top, 1 = subtask), `parent` (`n` of the item above it, or null), `text`,
   `detail` (a date line under the item, or null), `bold`, `page`. This is what
