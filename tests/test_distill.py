@@ -411,3 +411,15 @@ def test_a_group_across_two_headings_starts_in_no_theme(root, capsys):
     assert (out["items_in_no_theme"], out["groups_across_sections"]) == (2, 1)
     log = state.read_log(root / "doc-1" / "work" / "log.jsonl")
     assert [(e["name"], e["items"]) for e in log if e["op"] == "theme"] == [("Gate", [3]), ("Errands", [4, 5, 6])]
+
+
+def test_an_unsorted_heading_starts_in_no_theme(root, capsys):
+    items = root / "doc-1" / "items.jsonl"
+    sections = ["Gate", "Gate", "Gate", "Errands", "Errands", "Leftovers"]
+    items.write_text("".join(
+        json.dumps({"n": n, "text": t, "detail": None, "section": s}) + "\n"
+        for n, (t, s) in enumerate(zip(TEXTS, sections), 1)))
+    code, out = run(root, capsys, "propose", "doc-1", "--themes-from-sections", "--unsorted", "Leftovers")
+    assert (code, out["themes"], out["items_in_no_theme"]) == (0, 2, 1)
+    log = state.read_log(root / "doc-1" / "work" / "log.jsonl")
+    assert [e["name"] for e in log if e["op"] == "theme"] == ["Gate", "Errands"]

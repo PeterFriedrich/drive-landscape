@@ -1,7 +1,7 @@
 """The agent's commands for distilling one document. Each prints a short, bounded JSON answer.
 
     python -m src.distill status  todo-001
-    python -m src.distill propose todo-001 [--themes-from-sections]
+    python -m src.distill propose todo-001 [--themes-from-sections [--unsorted HEADING]]
     python -m src.distill groups  todo-001 [--unreviewed] [--limit N] [--offset N]
     python -m src.distill themes  todo-001 [--limit N] [--offset N]
     python -m src.distill show    todo-001 g12        (or a theme: t3, an item: 412, a part: 412.1)
@@ -27,7 +27,8 @@ with one `create` line per same-thing group and one `theme` line per theme,
 signed "proposal". From then on groups and themes are read from the log.
 With --themes-from-sections (a list read by src/markdown_list.py) the themes
 are the document's own headings instead; a same-thing group that spans two
-headings starts in no theme.
+headings starts in no theme, and so does every item under a heading named with
+--unsorted (the owner's "not sorted yet" pile).
 
 `break` is the owner's: it splits an item that holds several todos into one
 item per text (src/state.py refuses it from anyone else). `show` on an unbroken
@@ -174,7 +175,7 @@ def propose(doc: Path, args) -> dict:
         for k, rows in enumerate(grouping.members(same), 1)
     ]
     if args.themes_from_sections:
-        themes = _section_themes(items, groups)
+        themes = _section_themes(items, groups, set(args.unsorted))
     else:
         themes = [
             {"id": f"t{k}", "items": [ns[i] for i in rows], "named_after": ns[grouping.medoid(distance, rows)]}
@@ -195,7 +196,7 @@ def propose(doc: Path, args) -> dict:
         counts["groups_across_sections"] = sum(not set(g["items"]) & in_theme for g in groups)
     settings = {"same_cut": args.same_cut, "theme_cut": args.theme_cut, "linkage": "average",
                 "signals": "embedding cosine above the document median, TF-IDF 1-2-grams",
-                "themes_from_sections": args.themes_from_sections}
+                "themes_from_sections": args.themes_from_sections, "unsorted": args.unsorted}
     work.mkdir(exist_ok=True)
     (work / "proposal.json").write_text(
         json.dumps({"settings": settings, "counts": counts, "groups": groups, "themes": themes}, indent=1) + "\n")
@@ -213,15 +214,16 @@ def propose(doc: Path, args) -> dict:
     return counts
 
 
-def _section_themes(items: list[dict], groups: list[dict]) -> list[dict]:
+def _section_themes(items: list[dict], groups: list[dict], unsorted: set) -> list[dict]:
     """One theme per heading, in document order, named after the heading.
 
     A theme holds whole groups, so a same-thing group whose items sit under
     different headings goes in no theme: the owner places it, rather than the
-    proposal splitting it or picking a heading for it.
+    proposal splitting it or picking a heading for it. A heading in `unsorted`
+    is the owner's own "not sorted yet" pile, so its items start in no theme.
     """
     section = {it["n"]: it.get("section") for it in items}
-    order = list(dict.fromkeys(s for s in section.values() if s))
+    order = list(dict.fromkeys(s for s in section.values() if s and s not in unsorted))
     group_section = {}
     for g in groups:
         found = {section[n] for n in g["items"]}
@@ -546,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--theme-cut", type=float, default=grouping.THEME_CUT)
             p.add_argument("--themes-from-sections", action="store_true",
                            help="one theme per heading (items.jsonl `section`) instead of clustering")
+            p.add_argument("--unsorted", action="append", default=[], metavar="HEADING",
+                           help="with --themes-from-sections: this heading's items start in no theme (repeatable)")
         if fn is show:
             p.add_argument("group", help="a group id (g12), a theme id (t3), an item (412) or a part (412.1)")
             p.add_argument("--limit", type=int, default=50)
