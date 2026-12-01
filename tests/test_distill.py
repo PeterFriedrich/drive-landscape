@@ -385,3 +385,29 @@ def test_export_writes_confirmed_groups_and_kept_items_by_theme(root, capsys):
 
     assert run(root, capsys, "drop", "doc-1", t1_id, "not this year")[0] == 0
     assert state.read_log(doc / "work" / "log.jsonl")[-1]["theme"] == t1_id and t1_id not in state.load(doc)[0]["themes"]
+
+
+def test_propose_can_take_themes_from_the_headings(root, capsys):
+    items = root / "doc-1" / "items.jsonl"
+    sections = ["Gate", "Gate", "Gate", "Errands", "Errands", None]
+    items.write_text("".join(
+        json.dumps({"n": n, "text": t, "detail": None, "section": s}) + "\n"
+        for n, (t, s) in enumerate(zip(TEXTS, sections), 1)))
+    code, out = run(root, capsys, "propose", "doc-1", "--themes-from-sections")
+    assert code == 0
+    assert (out["themes"], out["items_in_themes"], out["groups_across_sections"]) == (2, 5, 0)
+    log = state.read_log(root / "doc-1" / "work" / "log.jsonl")
+    assert [(e["name"], e["groups"], e["items"]) for e in log if e["op"] == "theme"] == [
+        ("Gate", ["g1"], [3]), ("Errands", [], [4, 5])]
+
+
+def test_a_group_across_two_headings_starts_in_no_theme(root, capsys):
+    items = root / "doc-1" / "items.jsonl"
+    sections = ["Gate", "Errands", "Gate", "Errands", "Errands", "Errands"]
+    items.write_text("".join(
+        json.dumps({"n": n, "text": t, "detail": None, "section": s}) + "\n"
+        for n, (t, s) in enumerate(zip(TEXTS, sections), 1)))
+    code, out = run(root, capsys, "propose", "doc-1", "--themes-from-sections")
+    assert (out["items_in_no_theme"], out["groups_across_sections"]) == (2, 1)
+    log = state.read_log(root / "doc-1" / "work" / "log.jsonl")
+    assert [(e["name"], e["items"]) for e in log if e["op"] == "theme"] == [("Gate", [3]), ("Errands", [4, 5, 6])]

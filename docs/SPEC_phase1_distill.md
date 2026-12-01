@@ -106,7 +106,7 @@ Every format is converted to the same thing: **an ordered list of blocks**.
 | `detail` | a date or note attached to the item, if any |
 
 - **Reminders PDF** — done (`src/reminders_pdf.py`); every block is an item.
-- **Markdown / plain text** — new. Headings give `path`; bullets, numbered
+- **Markdown / plain text** — done for headings and bullets (`src/markdown_list.py`, 2026-11-30: each item records the heading above it as `section`, and `propose --themes-from-sections` starts one theme per heading). Headings give `path`; bullets, numbered
   lines and checkbox lines are items; everything else is prose. A checked or
   struck-through item is marked done.
 - **Google Docs** — exported to Markdown, then read by the same reader. Phase 1
