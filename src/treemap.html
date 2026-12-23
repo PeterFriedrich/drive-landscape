@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drive map</title>
+<meta name="claude:search" content="A zoomable treemap of a Google Drive's folders. Each box is a folder, sized by how many files or how much storage it holds and shaded by how recently anything in it changed. Tap a box to go in, use the path to go back, and search or sort the list of folders and files below it. Also: folder map, disk usage chart, storage visualizer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+/* Layout: path and totals, one row of controls, the map, then the same folder as a list. */
+:root {
+  color-scheme: light;
+  --page: #f6f8fa; --surface: #ffffff; --ink: #191919; --ink-2: #5d646c; --line: #d9dee4; --accent: #1b64be;
+  --a0: #0e3d7e; --a1: #1757ac; --a2: #2370cd; --a3: #519ced; --a4: #84b9f3; --none: #dfe3e8;
+  --t0: #fff; --t1: #fff; --t2: #fff; --t3: #0b0b0b; --t4: #0b0b0b;
+  --sans: "Segoe UI", Roboto, "Helvetica Neue", Cantarell, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --page: #0e1013; --surface: #191919; --ink: #efefef; --ink-2: #a2a8af; --line: #353a40; --accent: #84b9f3;
+  --a0: #cce3fd; --a1: #84b9f3; --a2: #519ced; --a3: #2370cd; --a4: #1757ac; --none: #3a3f45;
+  --t0: #0b0b0b; --t1: #0b0b0b; --t2: #0b0b0b; --t3: #fff; --t4: #fff;
+} }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0e1013; --surface: #191919; --ink: #efefef; --ink-2: #a2a8af; --line: #353a40; --accent: #84b9f3;
+  --a0: #cce3fd; --a1: #84b9f3; --a2: #519ced; --a3: #2370cd; --a4: #1757ac; --none: #3a3f45;
+  --t0: #0b0b0b; --t1: #0b0b0b; --t2: #0b0b0b; --t3: #fff; --t4: #fff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 var(--sans); }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 14px; }
+main > * { min-width: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 24px; line-height: 1.2; margin: 4px 0 2px; overflow-wrap: anywhere; }
+#path { display: flex; flex-wrap: wrap; gap: 2px 6px; color: var(--ink-2); }
+#path button, td button { border: 0; background: none; padding: 4px 0; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+#totals, #notes, #more { color: var(--ink-2); margin: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 7px 14px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+#legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ink-2); }
+#legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+#map { position: relative; height: clamp(360px, 62vh, 640px); }
+.tile { position: absolute; border: 0; border-radius: 4px; padding: 5px 7px; text-align: left; overflow: hidden; font-size: 13px; line-height: 1.25; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.tile b, .tile span { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile b { font-weight: 600; }
+.box { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); padding: 3px 7px; }
+.tile:hover { filter: brightness(1.1); }
+#tip { position: fixed; z-index: 2; pointer-events: none; max-width: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); overflow-wrap: anywhere; }
+#q { width: min(340px, 100%); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 12px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+thead th { border-top: 0; font-weight: 600; }
+th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 170px; }
+th button { border: 0; background: none; padding: 2px 0; font-weight: 600; }
+td a { color: var(--ink); overflow-wrap: anywhere; }
+td small { display: block; color: var(--ink-2); overflow-wrap: anywhere; }
+#more button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 7px 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <nav id="path" aria-label="Folder path"></nav>
+    <h1 id="name"></h1>
+    <p id="totals"></p>
+  </header>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Size boxes by">
+      <button id="by-files" type="button">Files</button><button id="by-bytes" type="button">Storage</button>
+    </div>
+    <ul id="legend" aria-label="Last change"></ul>
+  </div>
+  <div id="map"></div>
+  <p id="notes"></p>
+  <div class="bar"><input id="q" type="search" placeholder="Search names in this folder" aria-label="Search names in this folder"></div>
+  <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="list"></tbody></table></div>
+  <p id="more"></p>
+</main>
+<div id="tip" hidden></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const N = DATA.rows.map(([parent, id, name, folder, files, bytes, newest, type], k) =>
+  ({k, parent, id, name, folder, files, bytes, newest, type, kids: []}));
+for (const n of N) if (n.parent >= 0) N[n.parent].kids.push(n);
+const tops = N.filter(n => n.parent < 0);
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const AGES = [[31, "past month"], [183, "past 6 months"], [366, "past year"], [1096, "past 3 years"], [Infinity, "older"]];
+const COLS = [["name", "Name"], ["files", "Files"], ["bytes", "Storage"], ["newest", "Last change"]];
+const PAGE = 200;
+let st = {at: 0, by: "files", q: "", sort: "files", up: false, rows: PAGE};
+
+const count = (n, one) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
+function size(b) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (b >= 1000 && i < 4) { b /= 1000; i++; }
+  return `${i && b < 10 ? b.toFixed(1) : Math.round(b)} ${u[i]}`;
+}
+const measure = n => st.by === "files" ? count(n.files, "file") : size(n.bytes);
+const age = d => d ? AGES.findIndex(([days]) => (Date.parse(DATA.day) - Date.parse(d)) / 864e5 <= days) : -1;
+function paint(e, d) {
+  const a = age(d);
+  e.style.background = a < 0 ? "var(--none)" : `var(--a${a})`;
+  e.style.color = a < 0 ? "var(--ink)" : `var(--t${a})`;
+}
+const path = n => n.parent < 0 ? [n] : [...path(N[n.parent]), n];
+
+function go(k) { st = {...st, at: k, q: "", rows: PAGE}; $("q").value = ""; draw(); }
+
+function group(n, depth) {
+  const inner = n.kids.filter(c => c.folder && c[st.by] > 0);
+  const loose = n.kids.filter(c => !c.folder);
+  const kids = inner.map(c => depth > 1 && c.kids.some(g => g.folder && g[st.by] > 0) ? group(c, depth - 1) : {n: c, v: c[st.by]});
+  const v = d3.sum(loose, c => c[st.by]);
+  if (v) kids.push({n, loose: loose.length, v, newest: d3.max(loose, c => c.newest)});
+  return {n, kids};
+}
+
+function drawMap() {
+  const map = $("map"), w = map.clientWidth, h = map.clientHeight, at = N[st.at];
+  map.replaceChildren();
+  const tree = group(at, 2);
+  if (!tree.kids.length) { map.append(el("p", {textContent: st.by === "bytes" ? "Nothing in here uses storage of its own. Google Docs, Sheets and Slides count as zero." : "No files in here."})); return; }
+  const root = d3.hierarchy(tree, d => d.kids).sum(d => d.v || 0).sort((a, b) => b.value - a.value);
+  d3.treemap().size([w, h]).paddingInner(2).paddingTop(d => d.depth ? 23 : 0).paddingRight(d => d.depth ? 3 : 0)
+    .paddingBottom(d => d.depth ? 3 : 0).paddingLeft(d => d.depth ? 3 : 0).round(true)(root);
+  for (const t of root.descendants().slice(1)) {
+    const {n, loose, newest} = t.data, tw = t.x1 - t.x0, th = t.y1 - t.y0;
+    if (tw < 2 || th < 2) continue;
+    const label = loose ? count(loose, "loose file") : n.name;
+    const shown = {...n, name: loose && n !== at ? `${n.name}: ${label}` : label, newest: loose ? newest : n.newest};
+    if (loose) shown[st.by] = t.value;
+    const e = el("button", {type: "button", className: t.children ? "tile box" : "tile"});
+    Object.assign(e.style, {left: t.x0 + "px", top: t.y0 + "px", width: tw + "px", height: th + "px"});
+    if (!t.children) paint(e, shown.newest);
+    if (tw > 46 && th > 22) e.append(el("b", {textContent: label}));
+    if (!t.children && !loose && tw > 46 && th > 40) e.append(el("span", {textContent: measure(n)}));
+    if (tw <= 46 || th <= 22) e.style.padding = 0;
+    e.setAttribute("aria-label", `${shown.name}, ${measure(shown)}, last change ${shown.newest || "unknown"}`);
+    e.onclick = () => { $("tip").hidden = true; n === at ? $("list").scrollIntoView({block: "center"}) : go(n.k); };
+    e.onpointermove = ev => ev.pointerType === "mouse" && tip(shown, ev.clientX, ev.clientY);
+    e.onpointerleave = e.onblur = () => { $("tip").hidden = true; };
+    e.onfocus = () => { if (e.matches(":focus-visible")) { const r = e.getBoundingClientRect(); tip(shown, r.left, r.top + 20); } };
+    map.append(e);
+  }
+}
+
+function tip(n, x, y) {
+  const t = $("tip");
+  t.replaceChildren(el("strong", {textContent: n.name}), el("br"), `${measure(n)}, last change ${n.newest || "unknown"}`);
+  t.hidden = false;
+  t.style.left = Math.max(8, Math.min(x + 14, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.max(8, Math.min(y + 14, innerHeight - t.offsetHeight - 8)) + "px";
+}
+
+function below(n, out = []) { for (const c of n.kids) { out.push(c); below(c, out); } return out; }
+
+function drawList() {
+  const at = N[st.at], q = st.q.trim().toLowerCase();
+  let rows = q ? below(at).filter(n => n.name.toLowerCase().includes(q)) : [...at.kids];
+  rows.sort((a, b) => st.sort === "name" ? a.name.localeCompare(b.name) : d3.ascending(a[st.sort], b[st.sort]));
+  if (!st.up) rows.reverse();
+  $("head").replaceChildren(...COLS.map(([key, text]) => {
+    const on = st.sort === key;
+    const b = el("button", {type: "button", textContent: text + (on ? (st.up ? " ↑" : " ↓") : "")});
+    b.onclick = () => { st = {...st, sort: key, up: on ? !st.up : key === "name"}; drawList(); };
+    const th = el("th", {scope: "col"}, b);
+    if (on) th.setAttribute("aria-sort", st.up ? "ascending" : "descending");
+    return th;
+  }));
+  $("list").replaceChildren(...rows.slice(0, st.rows).map(n => {
+    let name;
+    if (n.folder) { name = el("button", {type: "button", textContent: n.name}); name.onclick = () => { go(n.k); scrollTo({top: 0}); }; }
+    else name = el("a", {textContent: n.name, href: "https://drive.google.com/open?id=" + encodeURIComponent(n.id), target: "_blank", rel: "noopener"});
+    const where = q ? path(N[n.parent]).map(p => p.name).join(" / ") : n.folder ? "" : n.type;
+    return el("tr", {}, el("td", {}, name, where ? el("small", {textContent: where}) : ""),
+      el("td", {textContent: n.folder ? n.files.toLocaleString("en") : ""}),
+      el("td", {textContent: n.bytes ? size(n.bytes) : ""}), el("td", {textContent: n.newest}));
+  }));
+  $("more").replaceChildren(q || !rows.length ? `${rows.length.toLocaleString("en")} found. ` : "");
+  if (rows.length > st.rows) {
+    const b = el("button", {type: "button", textContent: `Show ${Math.min(PAGE, rows.length - st.rows)} more of ${rows.length.toLocaleString("en")}`});
+    b.onclick = () => { st.rows += PAGE; drawList(); };
+    $("more").append(b);
+  }
+}
+
+function draw() {
+  const at = N[st.at], up = path(at);
+  const crumbs = up.slice(0, -1).flatMap(n => { const b = el("button", {type: "button", textContent: n.name}); b.onclick = () => go(n.k); return [b, " / "]; });
+  // At a top node, the other places files can sit.
+  const others = up.length === 1 ? tops.filter(n => n !== at && n.kids.length).map(n => { const b = el("button", {type: "button", textContent: `${n.name} (${n.files.toLocaleString("en")})`}); b.onclick = () => go(n.k); return b; }) : [];
+  $("path").replaceChildren(...(crumbs.length ? crumbs : others.length ? ["Also: ", ...others] : ["Top level"]));
+  $("name").textContent = at.name;
+  const folders = below(at).filter(n => n.folder).length;
+  $("totals").textContent = `${count(at.files, "file")} in ${count(folders, "folder")}, ${size(at.bytes)}. Last change ${at.newest || "unknown"}. Inventory taken ${DATA.day}.`;
+  for (const by of ["files", "bytes"]) $("by-" + by).setAttribute("aria-pressed", st.by === by);
+  const empty = at.kids.filter(n => n.folder && !n[st.by]).length;
+  $("notes").textContent = [
+    empty && `${count(empty, "folder")} here ${empty === 1 ? "is" : "are"} not on the map (${st.by === "files" ? "no files" : "no storage used"}); see the list.`,
+    st.by === "bytes" && "Google Docs, Sheets and Slides count as zero storage.",
+    DATA.trashed && `${count(DATA.trashed, "file")} in the trash left out.`,
+    DATA.in_trashed_folder && `${count(DATA.in_trashed_folder, "item")} from trashed folders shown at the top level.`,
+  ].filter(Boolean).join(" ");
+  drawMap(); drawList();
+}
+
+$("legend").append(el("li", {textContent: "Last change:"}), ...AGES.map(([, text], i) => { const s = el("i"); s.style.background = `var(--a${i})`; return el("li", {}, s, text); }));
+for (const by of ["files", "bytes"]) $("by-" + by).onclick = () => { st.by = by; st.sort = by; st.up = false; draw(); };
+$("q").oninput = e => { st.q = e.target.value; st.rows = PAGE; drawList(); };
+let width = 0;
+new ResizeObserver(() => { const w = $("map").clientWidth; if (width && w !== width) drawMap(); width = w; }).observe($("map"));
+window.claude?.hot?.snapshot?.(() => ({...st, id: N[st.at].id}));
+function start(saved) {
+  if (saved?.id) { const n = N.find(n => n.id === saved.id); st = {...st, ...saved, at: n ? n.k : 0}; $("q").value = st.q; }
+  draw();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+</body>
+</html>

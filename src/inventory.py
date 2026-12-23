@@ -74,9 +74,14 @@ def list_files(service):
             return
 
 
-def summarize(files: list[dict]) -> dict:
+def get_root_id(service) -> str:
+    """The id of My Drive itself: files().list never returns it, only names it as a parent."""
+    return service.files().get(fileId="root", fields="id").execute()["id"]
+
+
+def summarize(files: list[dict], root_id: str) -> dict:
     """Counts for the manifest. Orphans and shared files are counted, never dropped."""
-    ids = {f["id"] for f in files}
+    ids = {f["id"] for f in files} | {root_id}
     no_parent = [f for f in files if not f.get("parents")]
     # A parent we cannot see: someone else's folder, shared one file at a time.
     parent_unseen = [f for f in files if f.get("parents") and not any(p in ids for p in f["parents"])]
@@ -94,7 +99,7 @@ def summarize(files: list[dict]) -> dict:
     }
 
 
-def write_snapshot(files: list[dict], out: Path, day: date) -> Path:
+def write_snapshot(files: list[dict], root_id: str, out: Path, day: date) -> Path:
     dest = out / day.isoformat()
     dest.mkdir(parents=True, exist_ok=True)
     with gzip.open(dest / "files.jsonl.gz", "wt", encoding="utf-8") as fh:
@@ -103,7 +108,8 @@ def write_snapshot(files: list[dict], out: Path, day: date) -> Path:
     manifest = {
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fields": FIELDS,
-        **summarize(files),
+        "root_id": root_id,
+        **summarize(files, root_id),
     }
     (dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return dest
@@ -116,9 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
-    files = list(list_files(build_service(args.config_dir)))
-    dest = write_snapshot(files, args.out, date.today())
-    summary = summarize(files)
+    service = build_service(args.config_dir)
+    root_id = get_root_id(service)
+    files = list(list_files(service))
+    dest = write_snapshot(files, root_id, args.out, date.today())
+    summary = summarize(files, root_id)
     summary.pop("by_mime_type")
     log.info("wrote %s %s", dest, json.dumps(summary))
     return 0

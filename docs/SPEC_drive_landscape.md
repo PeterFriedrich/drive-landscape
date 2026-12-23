@@ -71,8 +71,8 @@ unreadable or skipped is counted and reported.
 | # | Stage | Input → output | Status |
 |---|---|---|---|
 | 1 | Inventory | Drive API → `files.jsonl.gz` + `manifest.json` per date | written |
-| 2 | Tree | inventory → nodes and containment edges, per-folder rollups (file count, bytes, newest / oldest change) | next |
-| 3 | Tree graph | tree → interactive page (layout 1) | next |
+| 2 | Tree | inventory → nodes and containment edges, per-folder rollups (file count, bytes, newest / oldest change) | written, `src/tree.py`; not yet run on the real Drive |
+| 3 | Tree graph | tree → interactive page (layout 1) | first version, `src/treemap.py`: a zoomable treemap |
 | 4 | Text pull | inventory → one text file per doc, with a manifest of what could not be exported | planned |
 | 5 | Similarity | text → per-item and per-file vectors and top-k neighbours, from more than one method side by side | planned |
 | 6 | Similarity graph | vectors → 2-D positions for the same nodes (layout 2) | planned |
@@ -93,8 +93,9 @@ unreadable or skipped is counted and reported.
   through to the item in Drive, and **a switch between the two layouts on the
   same nodes** so a file can be followed from where it is filed to what it
   resembles.
-- Runs locally as a static page reading a data file from the private repo.
-  Nothing is uploaded.
+- One self-contained page with the data embedded, written to the private repo.
+  The owner approved publishing it as a private claude.ai artifact, to open it
+  on a phone (2026-12-23). Doc text is not in it, only names, sizes and dates.
 - A folder has no text of its own; its position in layout 2 has to be derived
   from its name and its contents.
 
