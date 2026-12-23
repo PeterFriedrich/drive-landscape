@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Not a git hook: pre-commit, commit-msg and pre-push call it. Runs
+# scripts/check_private_data.py in a project that has private-data-check.json, and
+# does nothing in any other. The trunk is asked too, so a branch that has these
+# hooks but not the config is still checked. A branch older than the hooks is NOT:
+# git runs the checked-out branch's hooks (docs/COPIER.md). Fails CLOSED: no python3 or no script refuses.
+[ -f private-data-check.json ] ||
+  git cat-file -e origin/master:private-data-check.json 2>/dev/null ||
+  git cat-file -e origin/main:private-data-check.json 2>/dev/null || exit 0
+exec python3 scripts/check_private_data.py "$@"

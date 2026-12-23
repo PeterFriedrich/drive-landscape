@@ -55,6 +55,11 @@ jobs:
       - name: Check decisions log
         run: python scripts/check_decisions_log.py
 
+      # Off unless the project has private-data-check.json. No private clone here,
+      # so only the path rule runs; the git hooks are the real gate.
+      - name: Check for private data
+        run: python scripts/check_private_data.py --tracked
+
       # Every third-party import is pinned in requirements.txt, so rebuilding
       # the venv cannot silently drop a package installed by hand.
       - name: Check requirements cover imports

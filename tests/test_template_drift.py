@@ -19,6 +19,8 @@ SRC = "gh:PeterFriedrich/cc-data-project-template"
 def _project(tmp_path, commit="bf5f568", src=SRC):
     (tmp_path / ".copier-answers.yml").write_text(
         f"# Written by copier\n_commit: {commit}\n_src_path: {src}\n")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "make_brief.py").touch()
     return tmp_path
 
 
@@ -29,7 +31,8 @@ def remote(monkeypatch):
 
     def compare(repo, base, head):
         state["compared"] += 1
-        return {"status": state["status"], "files": [{"filename": f} for f in state["files"]]}
+        return {"status": state["status"], "files": [
+            f if isinstance(f, dict) else {"filename": f, "status": "modified"} for f in state["files"]]}
 
     monkeypatch.setattr(td, "remote_head", lambda repo: state["head"])
     monkeypatch.setattr(td, "compare", compare)
@@ -65,6 +68,33 @@ def test_silent_when_only_template_own_state_changed(tmp_path, remote, capsys):
     remote["files"] = ["TODO.md", "session-summary/2026-10-01_S04.md", "docs/FINDINGS_x.md", "README.md"]
     td.main(["--root", str(_project(tmp_path))])
     assert capsys.readouterr().out == ""
+
+
+def test_a_file_the_project_deleted_is_not_listed(tmp_path, remote):
+    remote["files"] += ["docs/WEB_CACHE_BUSTING.md"]
+    assert td.drift(_project(tmp_path))["files"] == ["scripts/make_brief.py"]
+
+
+def test_silent_when_every_changed_file_was_deleted_here(tmp_path, remote, capsys):
+    remote["files"] = ["docs/WEB_CACHE_BUSTING.md"]
+    td.main(["--root", str(_project(tmp_path))])
+    assert capsys.readouterr().out == ""
+
+
+def test_a_file_the_project_lacks_is_listed_when_the_template_added_or_renamed_it(tmp_path, remote):
+    remote["files"] = [{"filename": "docs/NEW.md", "status": "added"},
+                       {"filename": "scripts/brief.py", "status": "renamed",
+                        "previous_filename": "scripts/make_brief.py"},
+                       # never shipped, or deleted here: the new path still arrives
+                       {"filename": "docs/GUIDE.md", "status": "renamed",
+                        "previous_filename": "docs/FINDINGS_x.md"}]
+    assert td.drift(_project(tmp_path))["files"] == ["docs/GUIDE.md", "docs/NEW.md", "scripts/brief.py"]
+
+
+def test_a_skeletons_change_is_listed_when_the_project_has_the_ledger(tmp_path, remote):
+    remote["files"] = ["TODO.md.jinja", "docs/AUDIT_LEDGER.md.jinja"]
+    (_project(tmp_path) / "TODO.md").touch()
+    assert td.drift(tmp_path)["files"] == ["TODO.md.jinja"]
 
 
 def test_silent_and_no_api_call_when_current(tmp_path, remote, capsys):

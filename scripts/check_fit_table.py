@@ -19,6 +19,7 @@ data silently, so this checks:
      wipes every answer yet leaves a well-formed table, so only a comparison
      with the base shows it. A project stepping back writes ``later: <trigger>``,
      which is still an answer. Fails open: an unreadable ref skips this check.
+     A step the template renames goes in ``RENAMED``, so its answer is followed.
 
 Allowed on purpose: rows a project adds for its own steps (and a row whose step
 the template later drops), and ``not evaluated``, which is counted, not failed:
@@ -60,12 +61,12 @@ FIT_STEPS = [
     "Verify, and show the output",
     "A moved published number shown old → new, with why",
     "Break each new or changed guard on purpose",
-    "Review the diff with `/code-review` (trial)",
+    "Review the diff with `/code-review`",
     "`/security-review` on this repo's risky paths (list them)",
     "A kind of finding seen twice is fixed at the source",
     "Commit each working unit",
     "A fresh branch from `origin/master` per PR",
-    "`Code review:` line in the description (trial)",
+    "`Code review:` line in the description",
     "Pre-existing findings go to `TODO.md` or a ledger, not this PR",
     "A bug-fix PR names its cause",
     "The description carries `Tested:` and `Undo:`",
@@ -84,6 +85,13 @@ FIT_STEPS = [
     "Fixes after a merge are counted (the guardrail)",
     "Upstream data defects logged in `docs/DATA_ISSUES.md`",
 ]
+
+# Old step name -> current one. Without its entry, a renamed row's answer can be
+# lost in a merge and check 4 won't see it: the base has only the old name.
+RENAMED = {
+    "Review the diff with `/code-review` (trial)": "Review the diff with `/code-review`",
+    "`Code review:` line in the description (trial)": "`Code review:` line in the description",
+}
 
 MARKER = re.compile(r"^(<{7}|>{7})(\s|$)")
 SEPARATOR = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
@@ -122,7 +130,7 @@ def at_ref(root: Path, ref: str) -> str | None:
 
 
 def answered(rows: list[tuple[int, list[str]]]) -> set[str]:
-    return {r[1] for _, r in rows if len(r) > 2 and r[2].strip() and not UNANSWERED.match(r[2])}
+    return {RENAMED.get(r[1], r[1]) for _, r in rows if len(r) > 2 and r[2].strip() and not UNANSWERED.match(r[2])}
 
 
 def check(root: Path = ROOT, base: str | None = None) -> tuple[list[str], int]:

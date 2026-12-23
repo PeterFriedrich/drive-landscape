@@ -40,3 +40,6 @@ node_modules/
 credentials.json
 token.json
 client_secret*.json
+
+# Claude Code worktrees (`claude remote-control --spawn worktree` puts them inside the clone)
+.claude/worktrees/

@@ -7,4 +7,9 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 py="$root/.venv/bin/python"
 [ -x "$py" ] || py="$(command -v python3.12 || command -v python3)"
-exec "$py" "$root/scripts/check_no_private_data.py" --staged
+# The template's own tests run these hooks in a repo without this script.
+if [ -f "$root/scripts/check_no_private_data.py" ]; then
+  "$py" "$root/scripts/check_no_private_data.py" --staged
+fi
+# The template's check for names and amounts; off without private-data-check.json.
+exec bash "${0%/*}/private-data" --staged

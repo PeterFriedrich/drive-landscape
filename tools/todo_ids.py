@@ -15,6 +15,11 @@ Once on: every open item has an ID; no ID appears twice in open work; and no
 open item reuses an ID already in `## Done` or the archive. A Done stub and its
 archived body share an ID by design. `**Owner runs:**` lines are exempt:
 `server` collates them with an anchored grep on that exact prefix.
+
+Known limit: the next ID is the highest one in `TODO.md` and the archive, with
+no stored high-water mark. Delete the top item by hand instead of archiving it
+and `--next` hands its number out again, with the check still green. Close items
+with `todo_archive.py`, which keeps the ID.
 """
 import pathlib
 import re
@@ -24,7 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 ITEM = re.compile(r"^- \[[ x]\] ")
 ID = re.compile(r"^- \[[ x]\] (?:~~)?\*\*T-(\d+)\b")
-OWNER_RUNS = re.compile(r"^- \[[ x]\] \*\*Owner runs:")
+OWNER_RUNS = re.compile(r"^- \[[ x]\] (?:~~)?\*\*Owner runs:")
 # An old letter ID such as `**AF. ` becomes an alias: `**T-32 (AF). `.
 ALIAS = re.compile(r"^(- \[[ x]\] (?:~~)?\*\*)([A-Z]{1,3}\d{0,2})\. ")
 BOLD = re.compile(r"^(- \[[ x]\] (?:~~)?\*\*)")

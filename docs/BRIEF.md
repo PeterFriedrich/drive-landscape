@@ -15,6 +15,9 @@ Finds the owner's scattered todo lists (mostly Google Docs) and consolidates the
 
 Usually run on the owner's Linux work laptop (room to install anything, e.g. torch); this server is tight on disk, so keep heavy dependencies optional.
 
+- **Who it's for:** the owner, whose todo lists and files are scattered across Google Drive.
+- **What it answers:** "What do I still have to do, and what in my Drive can be cleaned up?"
+
 ## Out of scope — don't recommend back
 
 - **Changing anything in Drive automatically** — moves, renames, trashing and edits happen only after the owner approves that specific batch; the pipeline is read-only until then. `docs/SPEC_drive_landscape.md` §6.5.
@@ -58,6 +61,7 @@ Usually run on the owner's Linux work laptop (room to install anything, e.g. tor
 - **2026-11-30** — Items the owner types into the review page are an `add` log line holding their text, like split parts, with ids `0.<k>` (sort before item 1, never reused after an undo, so a later pull of new Doc … Rejected: appending to items.jsonl (it is the extracted source, and the log's numbering depends on it).
 - **2026-12-23** — The first Drive map is a zoomable treemap: boxes are folders sized by file count (or storage), shaded by last change, over a searchable list of the same folder. … Rejected for now: a node-and-edge graph (kept for the two-layout view, T-12).
 - **2026-12-23** — Pushes and local pytest refuse files holding text from the private repo: names, headings and themes of 2+ words, items, notes and Drive file names of 3+, matched word for word. … Rejected: partial matches of a sentence (4-word overlaps were all false positives in the 2026-11-15 audit).
+- **2026-12-23** — The template's private-data check (`scripts/check_private_data.py`: names, amounts, identical files) arrives with the update to `1363c36` but stays off: there is no `private-data-check.json`.
 
 ## Open work
 
@@ -88,7 +92,7 @@ Usually run on the owner's Linux work laptop (room to install anything, e.g. tor
 
 ## Where things live
 
-- `TODO.md` — living backlog and **the source of truth for progress**
+- `TODO.md` — living backlog and the source of truth for progress
 - `docs/DECISIONS.md` — append-only index of locked decisions: one row + pointer to the doc holding the full reasoning
 - `docs/CHANGE_PIPELINE.md` — the path a change takes, in order: before the PR, the PR, merging, after the merge, and when to stop and ask
 - `docs/TOKEN_EFFICIENCY.md` — context/token hygiene (what NOT to read raw, session-summary archiving) and disk use (scratch intermediates, `df -h /` before a big build)
@@ -98,9 +102,9 @@ Usually run on the owner's Linux work laptop (room to install anything, e.g. tor
 - `data/DATA.md` — data source details, column names, known quirks
 - `docs/REMOTE_VM.md` — **read FIRST in a Claude Code web/remote VM session**: network-policy constraints, environment setup
 - `docs/WEB_CACHE_BUSTING.md` — **read when the project first ships a web page**, or before touching the build step that stamps asset URLs
-- `docs/CLAUDE_WEB.md` — **read before a Claude web research chat**: the generated brief (`scripts/make_brief.py`), claude.ai Project sync, the reply format
+- `docs/CLAUDE_WEB.md` — **read before a Claude web research chat**, and when the owner asks what to sync (answer with repo paths, one per line)
 - `docs/COPIER.md` — **read before pulling template changes** (`copier update`) or starting a project from the template
-- `session-summary/` — session handoff notes
+- `session-summary/` — session handoffs
 - `docs/SPEC_phase1_distill.md` — **the current phase**: one document in, items grouped, agent reviews, owner confirms, distilled list out; stack, state files, agent commands, UI
 - `docs/SPEC_drive_landscape.md` — what the project produces, the pipeline stages and their status, design notes, open questions
 

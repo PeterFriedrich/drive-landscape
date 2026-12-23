@@ -1,5 +1,8 @@
 """scripts/check_no_private_data.py — the guard itself, and the repo held to it."""
 import importlib.util
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -120,6 +123,38 @@ def test_push_check_finds_text_a_later_commit_removed(repo):
     git("update-ref", "refs/remotes/origin/x", head)
     assert guard.check_text(push, root=root) == []
     assert guard.check_text([f"(delete) {'0' * 40} refs/heads/x {head}"], root=root) == []
+
+
+def test_pre_push_hands_the_pushed_refs_to_the_text_check_and_the_pr_check(repo, monkeypatch):
+    """git sends the ref lines once; a hook step that reads them leaves the next one nothing."""
+    root, git = repo
+    for name in ("scripts/check_no_private_data.py", ".githooks/pre-push", ".githooks/private-data"):
+        (root / name).parent.mkdir(exist_ok=True)
+        shutil.copy(ROOT / name, root / name)
+    fake = root / "data/bin/gh"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\necho MERGED\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
+    git("update-ref", "refs/remotes/origin/master", "HEAD")
+
+    def push():
+        git("add", ".")
+        git("commit", "-qm", "work")
+        line = f"refs/heads/x {git('rev-parse', 'HEAD')} refs/heads/x {'0' * 40}\n"
+        return subprocess.run(["bash", ".githooks/pre-push", "origin", "nowhere"], cwd=root,
+                              input=line, capture_output=True, text=True)
+
+    # A push with nothing to send still runs the hook, with no ref lines.
+    idle = subprocess.run(["bash", ".githooks/pre-push", "origin", "nowhere"], cwd=root,
+                          input="", capture_output=True, text=True)
+    assert idle.returncode == 0, idle.stderr
+    clean = push()
+    assert clean.returncode == 1 and "BLOCKED: 'x' has a MERGED" in clean.stderr, clean.stderr
+    (root / "TODO.md").write_text("Teapot Emergencies\n")
+    leak = push()
+    out = leak.stdout + leak.stderr
+    assert leak.returncode == 1 and "TODO.md:1" in out and "BLOCKED" not in out, out
 
 
 def test_text_check_says_when_it_skipped(tmp_path, monkeypatch, capsys):

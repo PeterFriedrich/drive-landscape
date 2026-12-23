@@ -143,13 +143,47 @@ extracted *from*, and its owned files are deliberately its own (e.g.
 Changes reach it by a session reading the template's PR diff and porting what
 fits.
 
+## What an update does to a missing or dropped file
+
+Tested 2026-12-21 on copier 9.18.2, in throwaway projects made from this template.
+
+| Case | What `copier update` does |
+|---|---|
+| The project deleted the file | It stays deleted, without a conflict, even if the template changed it |
+| The same, but the file is under `_skip_if_exists` in `copier.yml` | It comes back in full |
+| The template adds the file to `_exclude` for everyone | The project's copy is kept |
+| ⚠️ The template deletes the file | The project's copy is deleted, local edits included |
+| ⚠️ A `copier.yml` question excludes the file, and the project picks that answer | The project's copy is deleted, local edits included |
+
+The two ⚠️ cases exit 0 and printed no warning. After an update, read
+`git status` for deletions before committing. To retire a template file that
+projects may have edited, exclude it rather than delete it.
+
+## Leaving pieces out
+
+There are no preset sizes: a lighter template saves a small project little
+(DECISIONS 2026-12-23). To drop a piece, delete its files and make the edits below in
+the same commit. The guards won't catch a leftover pointer; the citation guard only
+warns about a missing doc.
+
+| Piece | Delete | Also edit |
+|---|---|---|
+| Audits | `.claude/skills/project-audit/`, `docs/AUDIT_LEDGER.md` | `CLAUDE.md` |
+| Claude web brief | `docs/CLAUDE_WEB.md`, `scripts/make_brief.py`, `tests/test_brief.py` | `CLAUDE.md`, the `handoff` skill |
+| One doc: cache busting, data issues, remote VM | `docs/WEB_CACHE_BUSTING.md`, `docs/DATA_ISSUES.md`, `docs/REMOTE_VM.md` | `CLAUDE.md` |
+| Assumptions index | `docs/ASSUMPTIONS.md`, `scripts/check_assumptions.py`, `tests/test_check_assumptions.py` | `CLAUDE.md`, the `project-audit` skill, its step in `tests.yml`, `bootstrap.sh`. The doc comes back on every update; delete it again |
+
+**Keep:** `tests/`, `check_decisions_log.py` (two other guards import it),
+`check_private_data.py` (`pre-push` calls it; it is off until a project turns it on), and
+`template_drift.py` (without it nothing says the template moved). For any other file,
+the full list of what breaks is in the template repo's T-30 findings.
+
 ## A repo that isn't a data project
 
 A web app, a static site or a service doesn't use copier. The data skeleton
 (`data/DATA.md`, `DATA_ISSUES`, `ASSUMPTIONS`, the audit ledger, the brief, the
-fit table) is most of what copier writes, so a project would delete it, and
-every `copier update` would bring it back as conflicts. A partial
-`.copier-answers.yml` is worse: `template_drift.py` would report every template
+fit table) is most of what copier writes, so a project would delete it. A partial
+`.copier-answers.yml` doesn't help: `template_drift.py` would report every template
 file not excluded, which is nearly all of them, and the notice gets skimmed.
 
 Instead, copy the pieces that fit by hand and treat them as forks:
@@ -171,3 +205,22 @@ Instead, copy the pieces that fit by hand and treat them as forks:
 
 Done this way 2026-10-30: `landing_page` (b80ec62, from `31bd28d`) and
 `regenx_app_refactor` (Nitrolytics PR #3).
+
+## Keep private data out of a public repo
+
+For a public code repo whose private data is a separate private repo cloned at a
+gitignored folder. The check compares each commit, commit message and push with that
+clone, its history included, and refuses a match. To switch it on:
+
+1. In the private repo, add `leak_terms.txt`: one name per line (institutions, account
+   nicknames, account numbers written with dashes). An empty list refuses everything.
+2. Add `private-data-check.json` to the public repo:
+   `{"private_dir": "data/raw/private", "private_repo": "owner/name-data"}`
+3. Run `python3 scripts/check_private_data.py --history` once. It reads every commit, so
+   it finds what is already public.
+4. Commit and push. From then on, a machine without the private clone can't push.
+5. Merge the trunk into every open branch and worktree. ⚠️ Git runs the hooks of the
+   branch that is checked out, so a branch older than these hooks isn't checked at all.
+
+What it can't catch is in the script's docstring. It doesn't see PR titles, bodies or
+comments.

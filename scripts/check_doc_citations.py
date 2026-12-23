@@ -118,11 +118,21 @@ def scan_paths(root: Path) -> list[Path]:
     for d in SCAN_DIRS:
         paths.extend(p for p in (root / d).rglob("*") if p.is_file() and p.suffix in SCAN_SUFFIXES)
     paths.extend(root / f for f in SCAN_FILES if (root / f).is_file())
-    return sorted(
-        p for p in paths
-        if p.name not in EXCLUDE_NAMES
-        and not any(part in p.as_posix() for part in EXCLUDE_PARTS)
-    )
+    return sorted(p for p in paths if p.name not in EXCLUDE_NAMES and not _excluded(p, root))
+
+
+def _excluded(p: Path, root: Path) -> bool:
+    """An EXCLUDE_PARTS entry matches whole components of the path below root.
+
+    Not a substring of the absolute path: `.git` then matched a clone named
+    `*.github.io` (0 files scanned, guard green) and `.github/` itself.
+    """
+    parts = p.relative_to(root).parts
+    for entry in EXCLUDE_PARTS:
+        e = Path(entry).parts  # tolerates "docs/archive/" and "./x"
+        if any(parts[i:i + len(e)] == e for i in range(len(parts) - len(e) + 1)):
+            return True
+    return False
 
 
 def _citation_pattern(doc_names: list[str]) -> re.Pattern[str]:
