@@ -145,6 +145,10 @@ def test_pre_push_hands_the_pushed_refs_to_the_text_check_and_the_pr_check(repo,
         return subprocess.run(["bash", ".githooks/pre-push", "origin", "nowhere"], cwd=root,
                               input=line, capture_output=True, text=True)
 
+    # A push with nothing to send still runs the hook, with no ref lines.
+    idle = subprocess.run(["bash", ".githooks/pre-push", "origin", "nowhere"], cwd=root,
+                          input="", capture_output=True, text=True)
+    assert idle.returncode == 0, idle.stderr
     clean = push()
     assert clean.returncode == 1 and "BLOCKED: 'x' has a MERGED" in clean.stderr, clean.stderr
     (root / "TODO.md").write_text("Teapot Emergencies\n")
