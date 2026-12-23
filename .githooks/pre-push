@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Refuse to push to a branch whose PR is already MERGED.
+# 1. Refuse to push commits that hold text from the private data repo. Needs that
+#    repo at data/raw/private/; without it the check prints that it was skipped.
+#    Unlike the rest of this hook it fails CLOSED: this repo is public.
+# 2. Refuse to push to a branch whose PR is already MERGED.
 #
 # The owner merges PRs mid-session, often within minutes. Commits pushed to
 # the branch AFTER that merge land on a dead branch: they are on origin, they
@@ -10,12 +13,17 @@
 # "Check the PR before committing" fires once, at the start; the danger is every
 # push AFTER the merge. A hook fires at the only moment that matters.
 #
-# Fails OPEN — no gh, no auth, no network, no PR: push proceeds. This guards a
+# The PR check fails OPEN — no gh, no auth, no network, no PR: push proceeds. This guards a
 # known footgun; it must never be the reason work cannot be saved (see CLAUDE.md
 # on ephemeral remote VMs, where an unpushed commit is a lost commit).
 #
 # Escape hatch: git push --no-verify
 set -uo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+py="$root/.venv/bin/python"
+[ -x "$py" ] || py="$(command -v python3.12 || command -v python3)"
+"$py" "$root/scripts/check_no_private_data.py" --push || exit 1
 
 command -v gh >/dev/null 2>&1 || exit 0
 
