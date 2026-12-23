@@ -172,3 +172,17 @@ def test_live_repo_citations_all_resolve():
 def test_main_exit_codes(tmp_path):
     assert main(["--root", str(_tree(tmp_path, "DATA.md §5"))]) == EXIT_OK
     assert main(["--root", str(_tree(tmp_path, "DATA.md line ~308"))]) == EXIT_DRIFT
+
+
+
+# Exclusions match whole path components below the root (F2, T-18 2(b)); the
+# cases that used to slip through are C5a-C5d in tests/test_guard_inputs.py.
+# This pins the other side: an excluded folder inside a scanned dir is still skipped.
+def test_excluded_dirs_are_still_skipped(tmp_path):
+    root = _tree(tmp_path, "DATA.md §5")
+    for f in ("docs/session-summary/h.md", "src/web/vendor/v.js", "docs/external/x.md",
+              "src/node_modules/m.js", "docs/_site/i.html", "scripts/.venv/v.py", "docs/.git/c.md"):
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_text("# DATA.md line ~308\n")
+    failures, _ = check_citations(root)
+    assert failures == []

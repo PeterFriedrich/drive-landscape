@@ -88,6 +88,12 @@ test skips itself.
 ## Before each research round
 
 - Update `docs/SCOPE.md` if an idea was turned down since the last round.
+- **A Research-mode run may not read the Project's synced files.** One
+  (edmonton-open-data-landscape, 2026-12-06) looked for the brief in the
+  connected Google Drive, found nothing, and worked only from the prompt.
+  Whether that always happens is unconfirmed. For a Research run, paste the
+  brief's constraints, or all of `docs/BRIEF.md`, into the prompt, and ask
+  the reply to name the project files it read.
 - Keep the brief's reply-format section in the prompt (it is in the brief;
   if the prompt is written separately, say "end with the brief's reply format").
 - File the reply outside the repo first (on the owner's server,

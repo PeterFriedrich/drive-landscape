@@ -101,3 +101,15 @@ def test_assign_numbers_in_order_and_keeps_letters_as_aliases(tmp_path, capsys):
 def test_the_id_survives_the_done_stub():
     block = ["- [x] **T-12 (J). A `/code-review` gate.** (opened 2026-10-19) DONE 2026-11-30."]
     assert todo_archive.title_of(block).startswith("T-12 (J). A `/code-review` gate.")
+
+
+def test_done_stub_keeps_the_text_of_an_item_with_only_a_bold_id():
+    # `--assign` gives `- [ ] **T-58.** text` to an item with no bold title.
+    assert todo_archive.title_of(["- [x] **T-58.** fix the loader"]) == "T-58. fix the loader"
+    assert todo_archive.title_of(["- [x] **T-9 (AB).** keep it"]) == "T-9 (AB). keep it"
+
+
+def test_struck_through_owner_runs_line_is_exempt(tmp_path):
+    r = _repo(tmp_path, "- [ ] **T-1. One.**\n- [ ] ~~**Owner runs:** `x` — why~~\n")
+    assert ti.check(r) == []
+    assert ti.assign(r) == 0

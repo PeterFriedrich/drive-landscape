@@ -7,7 +7,21 @@ description: Write a session state document so work can resume in a fresh sessio
 You are a Senior Technical Lead. Create a comprehensive "Session State & Handoff" document from our current conversation.
 
 # Objective
-Write a Markdown file to ./session-summary/ (append to today's file if one exists) detailed enough that a fresh Claude session could read ONLY this file and immediately resume.
+Write a Markdown file to ./session-summary/ detailed enough that a fresh Claude session could read ONLY this file and immediately resume. One file per session, never appended to another session's file (a /clear starts a new session); if this session already wrote one, append to it. Name it `YYYY-MM-DD_HHMM.md`, the date and time in UTC when the handoff is written (`date -u +%F_%H%M`), so name order is time order. Put the session number in the header line (e.g. `(S27)`): prose cites handoffs by it. A second session on a worktree (`<repo>-<role>`) ends the file name with `-<role>` (e.g. `2026-12-21_1430-report.md`); archive only your own role's oldest handoff. Migration: if today already has an older-style `_S<n>` file, append to it once more and switch the next day, because an HHMM name sorts before an `_S` name of the same day.
+
+# When to run it
+Don't wait to be asked. Write the handoff yourself, at a stopping point and never in the
+middle of a task, when either is true:
+- **You finished a big chunk**: a PR opened or merged, a feature or an audit done, or work
+  that now waits on the owner. They may walk away here. A quick answer or a small edit
+  that its commit already records doesn't count.
+- **The conversation passes about 120K tokens**, or a context-watch message says so.
+
+Commit it the way this repo commits handoffs, and carry on if there is more to do. If
+another big chunk lands afterwards, update the same file before you end that turn. Then
+say in one line that the handoff is written and `/clear` is safe. Coming back to a
+session idle for over an hour reloads its whole context just to write this file
+(`docs/FINDINGS_handoff_timing.md` in the template repo).
 
 # Guidelines
 - Be specific: not "fixed the bug" but "fixed NullReference in auth.ts by initializing user object"

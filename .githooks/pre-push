@@ -20,41 +20,67 @@
 # Escape hatch: git push --no-verify
 set -uo pipefail
 
+# Both checks read the ref lines, so take stdin once and hand each a copy.
+pushed="$(cat)"
 root="$(git rev-parse --show-toplevel)"
 py="$root/.venv/bin/python"
 [ -x "$py" ] || py="$(command -v python3.12 || command -v python3)"
-"$py" "$root/scripts/check_no_private_data.py" --push || exit 1
+if [ -f "$root/scripts/check_no_private_data.py" ]; then
+  "$py" "$root/scripts/check_no_private_data.py" --push <<<"$pushed" || exit 1
+fi
+# The template's check for names and amounts; off without private-data-check.json.
+# $2 is where the push goes; asking the remote by name would ask its fetch URL.
+bash "${0%/*}/private-data" --push "${2:-${1:-origin}}" <<<"$pushed" || exit 1
 
 command -v gh >/dev/null 2>&1 || exit 0
 
-branch="$(git symbolic-ref --short HEAD 2>/dev/null)" || exit 0
-[ -n "$branch" ] || exit 0
+# Judge the refs being pushed, not the branch checked out: git gives one line per
+# ref on stdin, "<local ref> <local sha> <remote ref> <remote sha>". The local ref
+# is copied as typed and may hold spaces (`HEAD@{0 days ago}`), so take the fields
+# from the right.
+shas=() refs=() trunk=()
+while read -r line; do
+  [ -n "$line" ] || continue
+  line="${line% *}"; ref="${line##* }"
+  line="${line% *}"; sha="${line##* }"
+  shas+=("$sha") refs+=("$ref")
+  # Commits this same push puts on the trunk aren't stranded.
+  case "$ref" in refs/heads/master|refs/heads/main)
+    case "$sha" in *[!0]*) trunk+=("^$sha") ;; esac ;;
+  esac
+done <<<"$pushed"
 
-# Never guard the trunk, and never guard a branch delete.
-case "$branch" in master|main) exit 0 ;; esac
+blocked=0
+for i in "${!shas[@]}"; do
+  sha="${shas[i]}" remote_ref="${refs[i]}"
+  case "$sha" in *[!0]*) ;; *) continue ;; esac                # a delete
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac   # a tag
+  branch="${remote_ref#refs/heads/}"
+  case "$branch" in master|main) continue ;; esac              # the trunk
 
-state="$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" || exit 0
-[ "$state" = "MERGED" ] || exit 0
+  state="$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" || continue
+  [ "$state" = "MERGED" ] || continue
 
-# The PR is merged. Only complain if this push would actually add commits that
-# are not already on the trunk -- re-pushing something already merged is inert.
-git fetch -q origin master 2>/dev/null || true
-unmerged="$(git rev-list --count origin/master..HEAD 2>/dev/null || echo 0)"
-[ "$unmerged" -gt 0 ] || exit 0
+  # The PR is merged. Only complain if this push would actually add commits that
+  # are not already on the trunk -- re-pushing something already merged is inert.
+  git fetch -q origin master 2>/dev/null || true
+  unmerged="$(git rev-list --count "origin/master..$sha" ${trunk[@]+"${trunk[@]}"} 2>/dev/null || echo 0)"
+  [ "$unmerged" -gt 0 ] || continue
+  blocked=1
 
-cat >&2 <<EOF
+  cat >&2 <<EOF
 
 BLOCKED: '$branch' has a MERGED pull request.
 
-  $unmerged commit(s) on this branch are NOT on origin/master. Pushing them here
+  $unmerged commit(s) being pushed are NOT on origin/master. Pushing them here
   strands them: they reach origin, the branch looks up to date, and they never
   reach the trunk.
 
-  Move them to a fresh branch instead (oldest first; an A..HEAD range would
+  Move them to a fresh branch instead (oldest first; an A..B range would
   silently drop A):
 
     git checkout -B <new-branch> origin/master
-    git cherry-pick $(git rev-list --reverse origin/master..HEAD | tr '\n' ' ')
+    git cherry-pick $(git rev-list --reverse "origin/master..$sha" ${trunk[@]+"${trunk[@]}"} | tr '\n' ' ')
 
   Then verify they landed, after the new PR merges:
 
@@ -63,4 +89,9 @@ BLOCKED: '$branch' has a MERGED pull request.
   Push anyway (rarely right): git push --no-verify
 
 EOF
-exit 1
+done
+if [ "$blocked" = 1 ] && [ "${#shas[@]}" -gt 1 ]; then
+  echo "  Nothing was pushed, the other refs included. Push those by name." >&2
+  echo >&2
+fi
+exit "$blocked"

@@ -157,3 +157,19 @@ def test_wiped_later_answer_fails_against_base(tmp_path):
     _rewrite(repo, _all("not evaluated"))
     failures, _ = cf.check(repo, base="HEAD")
     assert len(failures) == len(cf.FIT_STEPS)
+
+
+def test_answer_lost_under_a_renamed_step_fails_against_base(tmp_path):
+    """The base has only the old name, so the lost answer is found through RENAMED."""
+    old, new = next(iter(cf.RENAMED.items()))
+    repo = _committed(tmp_path, _all().replace(_row(new), _row(old)))
+    _rewrite(repo, _all().replace(_row(new), _row(new, "not evaluated")))
+    failures, _ = cf.check(repo, base="HEAD")
+    assert len(failures) == 1 and new in failures[0] and "copy the answer back" in failures[0]
+    _rewrite(repo, _all())  # copied back under the new name
+    assert cf.check(repo, base="HEAD") == ([], 0)
+
+
+def test_renamed_steps_point_at_current_ones():
+    assert set(cf.RENAMED.values()) <= set(cf.FIT_STEPS)
+    assert not set(cf.RENAMED) & set(cf.FIT_STEPS)
