@@ -41,8 +41,13 @@ Guard: `scripts/check_no_private_data.py` refuses anything under `data/` or
 `output/` beyond the placeholders, data-shaped and credential files, files over
 500 KB, and Google Drive / Docs links. `.githooks/pre-commit` runs it on every
 commit (enabled by `./bootstrap.sh`, which sets `core.hooksPath`), and
-`tests/test_no_private_data.py` runs it on the merge gate. It cannot recognise
-a private file name or todo text typed into a doc — that part is on the author.
+`tests/test_no_private_data.py` runs it on the merge gate. Where the private
+repo is cloned, `.githooks/pre-push` and pytest also refuse files holding text
+from it (list names, headings, themes, items); without the clone, as on CI, that
+check says it was skipped. Harmless phrases go in the private repo's
+`guard_allow.txt`. Short strings, rewordings, ids, commit messages and PR text
+are not checked — that part is on the author. **A new kind of private file needs
+a line in `private_strings()`, or its text is not looked for.**
 
 Setup on a new machine:
 
