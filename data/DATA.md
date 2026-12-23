@@ -60,7 +60,8 @@ git clone https://github.com/PeterFriedrich/drive-landscape-data.git data/raw/pr
 `python -m src.inventory` writes `data/raw/private/inventory/<date>/files.jsonl.gz`
 (one Drive API `files` resource per line, folders included, trashed included)
 and `manifest.json` (counts: total, folders, owned / not owned, trashed, no
-parent, parent not in inventory, bytes, per MIME type).
+parent, parent not in inventory, bytes, per MIME type) plus `root_id`, the id of
+My Drive itself, which the listing names as a parent but never returns.
 
 Auth: put the OAuth client file (Google Cloud Console → Desktop app, Drive API
 enabled) at `~/.config/drive-landscape/credentials.json`. The first run opens a
@@ -71,6 +72,11 @@ browser for consent and caches `token.json` beside it. Scope is
 Quirks to expect: a file can have no `parents` (shared with the owner one file
 at a time, or orphaned); `size` is absent for Google Docs/Sheets/Slides and
 folders, so `bytes` undercounts them.
+
+`python -m src.tree <snapshot folder>` adds `tree.jsonl.gz` (one node per item with
+totals for everything below it) and `tree_summary.json`; `python -m src.treemap
+<snapshot folder>` turns that into `treemap.html`. All three hold or describe
+private names and stay in the private repo.
 
 ## Live inbox (`src/live.py`, `data/raw/private/live/`)
 
