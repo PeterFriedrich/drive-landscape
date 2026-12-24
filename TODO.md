@@ -44,7 +44,6 @@ the lines that pass.
 
 - [ ] **T-16. Private text still in public history: scrub or accept?** — three short strings from the owner's Docs (two headings, one Doc title) are gone from the current files but stay in `master`'s history: one in #60 (a single ordinary word), two in the S14 and S19 handoffs (found by the T-15 check). Scrubbing means a history rewrite and force push of a public repo, and GitHub may keep cached copies. Recommendation: accept, since none names a person or a task. Done when the owner has answered.
 
-- [ ] **Owner runs:** `press Sync in the claude.ai Project, ticking docs/BRIEF.md and docs/SPEC_phase1_distill.md` — PRs #52/#53 changed both, so the Claude web side is stale · confirm: `owner says synced (the Project cannot be read from here)` · low, before the next Claude web chat · since 2026-11-24
 - [ ] **Owner runs:** `create the Google Cloud OAuth client on the laptop (steps in data/DATA.md), then python -m src.inventory` — the inventory has only run against a fake Drive; the Drive map waits on it · confirm: `ls data/raw/private/inventory/` shows a dated snapshot, committed in the private repo · low, the connector path covers current work · since 2026-10-05
 - [ ] **Owner runs:** `click through the notes page artifact (URL in the private repo's live/doc.json) and the Immediate controls in python -m src.ui todo-001` — neither has been clicked in a browser; only syntax and parity checks ran · confirm: `the owner reports each button works, or names the one that doesn't` · low · since 2026-11-24
 
