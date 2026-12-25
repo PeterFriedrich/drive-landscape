@@ -71,7 +71,6 @@ FIT_STEPS = [
     "A bug-fix PR names its cause",
     "The description carries `Tested:` and `Undo:`",
     "`Risk:` tier set by this repo's path list (list them)",
-    "Sync note for claude.ai-synced files",
     "CI green, and `master` requires the `test` check",
     "No timed PR check-ins",
     "Docs-only self-merge per the core, or `overrides core: self-merge` (name the paths)",

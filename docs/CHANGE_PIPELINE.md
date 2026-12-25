@@ -59,7 +59,8 @@ own copy; `copier update` keeps that edit.
 6. **Break each new or changed guard on purpose.** Revert the fix or mutate
    the check, confirm its test goes red, then restore it. A test that passes
    either way guards nothing; on template PR #37 this caught one.
-7. **Review the diff** (a habit; required on a high-risk PR, see 3.1). Run
+7. **Review the diff** (a habit; required on a high-risk PR, see 3.1, and CI
+   checks that the description reports it, see 2.2). Run
    `/code-review` on a diff that touches code, at the level below. Fix or
    resolve each finding with a reason. Docs-only diffs skip this step.
    - `medium`: a change to a published number, a data contract or `src/`.
@@ -99,9 +100,8 @@ own copy; `copier update` keeps that edit.
 1. **Branch fresh from `origin/master` for every PR.** The owner merges within
    minutes, and a branch whose PR merged is dead (`.githooks/pre-push` blocks
    pushing to it).
-2. **The description opens with these lines**, after the Sync note if 2.3
-   applies. They put what the session saw in front of the owner at merge
-   time, without the transcript.
+2. **The description opens with these lines.** They put what the session saw
+   in front of the owner at merge time, without the transcript.
    - `Risk:` the tier, set by the paths the diff touches, not by judgment:
      the highest tier any path reaches, and that path ("high
      (`.github/workflows/tests.yml`)"). *Per project*: each repo lists its
@@ -114,6 +114,14 @@ own copy; `copier update` keeps that edit.
    - `Code review:` (with 1.7) the level, the finding count, and
      what happened to them ("medium, 4 findings: 2 fixed, 1 intended, 1
      pre-existing, now a TODO item"), or "skipped (docs only)".
+     CI (`scripts/check_pr_body.py`) fails a PR with a changed file other than
+     `.md` and no `Risk:` line, and a high-risk one whose review line has no
+     level and count. "Not run" passes there only on a `copier update`, as
+     "not run (template update)". It reads the claim, not whether the review
+     ran or the tier is right. Fix a red one by editing the description:
+     "Re-run jobs" replays the old text. To check before opening:
+     `python scripts/check_pr_body.py --base origin/master --body-file <file>`.
+     A job that opens its own PR uses a `bot/` branch, which is skipped.
    - `Tested:` what ran and what it returned (step 1.5), and old → new for
      any published number that moved. Then "not covered: …", naming what no
      test or guard checked ("not covered: the served page; only the JSON was
@@ -122,22 +130,17 @@ own copy; `copier update` keeps that edit.
      number in the not-covered part is the cue to read the diff.
    - `Undo:` "revert", or "revert, then …" when a revert alone leaves
      something behind: served data to rebuild and redeploy, commits or a
-     deploy a workflow already made, a claude.ai Project to re-sync, files
-     built downstream in a changed shape.
+     deploy a workflow already made, files built downstream in a changed shape.
    - `Cause:` a bug fix only: the cause in one line, apart from the symptom,
      then the step that should have caught it: "missed by: step 1.5", or
      "missed by: none (found by <audit>)" when no step was meant to.
      Step 1.8 spots repeats by cause and by the step that missed them, not by
      symptom. Don't guess a step: in `edmonton-tax-viz`, 10 of 19 recent
      fixes were found by an audit that no step stands in for.
-3. **A PR that changes a claude.ai-synced file** (`docs/BRIEF.md`,
-   `docs/SPEC_*.md`, `docs/ARCHITECTURE.md`, `data/DATA.md`) opens with
-   "After merge: press Sync in the claude.ai Project." and the paths, one per
-   line (`docs/CLAUDE_WEB.md`).
-4. **CI must be green**: `.github/workflows/tests.yml` runs pytest and the
+3. **CI must be green**: `.github/workflows/tests.yml` runs pytest and the
    guards, and `master` requires the `test` check. Don't merge around a red
    check; fix it.
-5. **Push proactively; don't watch the PR on a timer.** No `/loop`,
+4. **Push proactively; don't watch the PR on a timer.** No `/loop`,
    `ScheduleWakeup` or trigger to re-check it. Check it at your next real turn
    (`.claude/skills/steward/SKILL.md`).
 
@@ -145,18 +148,19 @@ own copy; `copier update` keeps that edit.
 
 1. **Who merges.** A session may merge its own PR when every changed file is
    markdown outside the project's published paths, no claude.ai-synced file
-   changed, and CI is green: the self-merge line in the user-level core
-   (`~/.claude/CLAUDE.md`, §"Git and PRs"; DECISIONS 2026-11-12). Every other
-   PR waits for the owner. A project narrows this or turns it off with a line
-   in its own `CLAUDE.md` that starts `overrides core: self-merge`, naming the
-   paths it adds (a site's content folders, say). Without that line, the core
-   rule applies as written. For a PR the owner merges, the `Risk:` tier asks:
+   (`docs/CLAUDE_WEB.md` §"The synced set") changed, and CI is green: the
+   self-merge line in the user-level core (`~/.claude/CLAUDE.md`, §"Git and
+   PRs"; DECISIONS 2026-11-12). Every other PR waits for the owner. A project
+   narrows this or turns it off with a line in its own `CLAUDE.md` that starts
+   `overrides core: self-merge`, naming the paths it adds (a site's content
+   folders, say). Without that line, the core rule applies as written. For a
+   PR the owner merges, the `Risk:` tier asks:
    - **low:** merge on green.
    - **medium:** as usual.
    - **high:** `/code-review` (and `/security-review` where 1.7's paths say)
-     has run, the description names the files or hunks to read, and the
-     owner reads the diff before merging. There is one person, so no tier
-     needs two; an agent's approval never stands in for the owner's.
+     has run, however small the change, the description names the files or
+     hunks to read, and the owner reads the diff before merging. There is one
+     person, so no tier needs two; an agent's approval never stands in for the owner's.
      Offer the same one-line explainer as step 1.1 for the slice the diff
      changes.
 2. **A push after the owner has looked says so.** If you push to a PR the
@@ -266,7 +270,6 @@ the point: it shows the owner a gap, such as `master` with no required check.
 | | A bug-fix PR names its cause | not evaluated |
 | | The description carries `Tested:` and `Undo:` | not evaluated |
 | | `Risk:` tier set by this repo's path list (list them) | not evaluated |
-| | Sync note for claude.ai-synced files | not evaluated |
 | | CI green, and `master` requires the `test` check | not evaluated |
 | | No timed PR check-ins | not evaluated |
 | Merging | Docs-only self-merge per the core, or `overrides core: self-merge` (name the paths) | not evaluated |
